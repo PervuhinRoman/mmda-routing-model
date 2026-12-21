@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Проложите пеший или автомобильный маршрут через точки на карте.">
+  <title>Маршрут — планировщик поездок и прогулок</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="./styles.css?v=demo-speed">
+  <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script type="module" src="./app.js?v=demo-speed"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 6h8a4 4 0 0 1 0 8H9a2 2 0 0 0 0 4h6"/><circle cx="5" cy="6" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>
+      Маршрут<span class="brand-subtitle">Планировщик</span>
+    </div>
+    <span class="topbar-note">Веб-прототип</span>
+  </header>
+  <main class="workspace">
+    <section class="planner" aria-labelledby="planner-title">
+      <h1 id="planner-title">Планировщик прогулки</h1>
+      <p class="intro" id="intro">Укажите старт, финиш и интересные места. Модель выберет маршрут с максимумом баллов в пределах вашего времени.</p>
+
+      <fieldset class="mode">
+        <legend>Режим</legend>
+        <div class="mode-switch">
+          <label><input type="radio" name="task" value="tour" checked><span>Прогулка · 9.3</span></label>
+          <label><input type="radio" name="task" value="manual"><span>Свои точки по порядку</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset id="travel-mode" class="mode" hidden>
+        <legend>Способ передвижения</legend>
+        <div class="mode-switch">
+          <label><input type="radio" name="mode" value="foot" checked><span><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="m7 12 2-3 3-1 2 4 4 1M12 8l-1 7 4 2 1 4M11 15l-2 4-3 2"/></svg>Пешком</span></label>
+          <label><input type="radio" name="mode" value="car"><span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 11 2-5h10l2 5M5 16v2m14-2v2M4 11h16v5H4zM7 13.5h1m8 0h1"/></svg>На машине</span></label>
+        </div>
+      </fieldset>
+
+      <div id="tour-settings">
+        <div class="parameter budget">
+          <label for="budget">Лимит, мин</label>
+          <input id="budget" type="number" min="1" max="720" step="1" value="45" required>
+          <input id="budget-slider" type="range" min="1" max="120" step="1" value="45" aria-label="Лимит прогулки, минуты — ползунок">
+        </div>
+        <fieldset class="mode map-tools">
+          <legend>Что поставить на карте</legend>
+          <div class="mode-switch">
+            <label><input type="radio" name="tool" value="start" checked><span>Старт</span></label>
+            <label><input type="radio" name="tool" value="finish"><span>Финиш</span></label>
+            <label><input type="radio" name="tool" value="place"><span>Место</span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="section-heading">
+        <h2>Точки <span id="point-count" class="count">0 / 8</span></h2>
+        <button id="clear" type="button" class="text-button" disabled>Очистить</button>
+      </div>
+      <p id="empty" class="empty">Нажмите на карту, чтобы добавить старт.</p>
+      <ol id="points" class="point-list" aria-label="Точки сценария"></ol>
+
+      <div class="actions">
+        <button id="build" class="primary" type="button" disabled>Подобрать прогулку</button>
+        <button id="example" class="text-button example" type="button" disabled>Загрузить пример</button>
+      </div>
+      <p id="status" class="status" role="status">Загружаем карту…</p>
+      <section id="result" class="result" aria-labelledby="result-title" hidden>
+        <div class="result-heading">
+          <h2 id="result-title">Итог маршрута</h2>
+          <a class="map-link" href="#map">К карте</a>
+        </div>
+        <dl class="metrics">
+          <div><dt>Расстояние</dt><dd id="distance"></dd></div>
+          <div><dt id="duration-label">Расчётное время</dt><dd id="duration"></dd></div>
+        </dl>
+        <p id="tour-summary" class="tour-summary" hidden></p>
+        <p id="time-note" class="muted"></p>
+        <p id="snap-note" class="snap-note" hidden></p>
+        <details>
+          <summary>Участки маршрута</summary>
+          <ol id="legs" class="legs"></ol>
+        </details>
+      </section>
+      <footer class="planner-footer">При построении координаты отправляются в сервис маршрутизации.</footer>
+    </section>
+
+    <section class="map-panel" aria-label="Карта маршрута">
+      <div id="map" aria-label="Интерактивная карта" aria-describedby="map-hint" tabindex="0"></div>
+      <p id="map-hint" class="map-hint"><span aria-hidden="true">＋</span> <span id="map-instruction">Нажмите на карту, чтобы поставить старт</span><span class="screen-reader">. С клавиатуры передвигайте карту стрелками и нажмите Enter, чтобы поставить точку в центре.</span></p>
+      <div id="map-controls" class="map-controls">
+        <p id="map-loading" class="map-loading" hidden><span class="map-spinner" aria-hidden="true"></span><span id="map-loading-text"></span></p>
+        <p id="map-result" class="map-result" aria-hidden="true" hidden></p>
+        <div class="demo-panel">
+          <button id="play" class="demo-button" type="button" disabled><span id="play-icon" aria-hidden="true">▶</span> <span id="play-label">Показать демо</span></button>
+          <button id="restore" class="demo-button secondary" type="button" hidden>Вернуть мои точки</button>
+          <div id="demo-speed-control" class="demo-speed" hidden>
+            <label for="demo-speed">Скорость</label>
+            <input id="demo-speed" type="range" min="0.25" max="2" step="0.25" value="1" aria-valuetext="1×">
+            <output id="demo-speed-value" for="demo-speed" aria-hidden="true">1×</output>
+          </div>
+          <p id="demo-step" class="demo-step" role="status" hidden></p>
+          <p id="demo-values" class="demo-step demo-values" aria-hidden="true" hidden></p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <noscript>Включите JavaScript, чтобы использовать карту.</noscript>
+</body>
+</html>
